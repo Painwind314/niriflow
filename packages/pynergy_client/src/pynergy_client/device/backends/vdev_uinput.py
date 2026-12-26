@@ -17,6 +17,7 @@ class UInputMouseDevice(BaseMouseVirtualDevice):
         product: int = 0x5678,
         version: int = 1,
         screen_size: Tuple[int, int] = (1920, 1080),
+        screen_origin: Tuple[int, int] = (0, 0),
     ):
         """初始化虚拟设备
 
@@ -27,6 +28,18 @@ class UInputMouseDevice(BaseMouseVirtualDevice):
             version: 版本号
         """
         super().__init__()
+        self._name = name
+        self._vendor = vendor
+        self._product = product
+        self._version = version
+        self._ui = self._create_uinput(screen_size=screen_size, screen_origin=screen_origin)
+
+    def _create_uinput(
+        self,
+        *,
+        screen_size: Tuple[int, int],
+        screen_origin: Tuple[int, int],
+    ) -> evdev.UInput:
         capabilities = {
             e.EV_KEY: [
                 e.BTN_LEFT,
@@ -38,26 +51,59 @@ class UInputMouseDevice(BaseMouseVirtualDevice):
                 e.BTN_BACK,
                 e.BTN_TASK,
             ],
-            e.EV_REL: [e.REL_X, e.REL_Y, e.REL_WHEEL, e.REL_HWHEEL],
+            e.EV_REL: [
+                e.REL_X,
+                e.REL_Y,
+                e.REL_WHEEL,
+                e.REL_HWHEEL,
+                e.REL_WHEEL_HI_RES,
+                e.REL_HWHEEL_HI_RES,
+            ],
             e.EV_ABS: [
                 (
                     e.ABS_X,
-                    AbsInfo(value=0, min=0, max=screen_size[0], fuzz=0, flat=0, resolution=0),
+                    AbsInfo(
+                        value=screen_origin[0],
+                        min=screen_origin[0],
+                        max=screen_origin[0] + screen_size[0],
+                        fuzz=0,
+                        flat=0,
+                        resolution=0,
+                    ),
                 ),
                 (
                     e.ABS_Y,
-                    AbsInfo(value=0, min=0, max=screen_size[1], fuzz=0, flat=0, resolution=0),
+                    AbsInfo(
+                        value=screen_origin[1],
+                        min=screen_origin[1],
+                        max=screen_origin[1] + screen_size[1],
+                        fuzz=0,
+                        flat=0,
+                        resolution=0,
+                    ),
                 ),
             ],
         }
 
-        self._ui = evdev.UInput(
+        return evdev.UInput(
             events=capabilities,
-            name=name,
-            vendor=vendor,
-            product=product,
-            version=version,
+            name=self._name,
+            vendor=self._vendor,
+            product=self._product,
+            version=self._version,
         )
+
+    def reconfigure_screen(
+        self,
+        screen_size: Tuple[int, int],
+        screen_origin: Tuple[int, int] = (0, 0),
+    ) -> None:
+        """Recreate the virtual mouse uinput device with updated ABS_X/ABS_Y bounds."""
+        self.release_all_button()
+        self.syn()
+        old_ui = self._ui
+        self._ui = self._create_uinput(screen_size=screen_size, screen_origin=screen_origin)
+        old_ui.close()
 
     def move_absolute(self, x: int, y: int) -> None:
         self._ui.write(e.EV_ABS, e.ABS_X, x)
@@ -72,6 +118,12 @@ class UInputMouseDevice(BaseMouseVirtualDevice):
             self._ui.write(e.EV_REL, e.REL_WHEEL, dy)
         if dx != 0:
             self._ui.write(e.EV_REL, e.REL_HWHEEL, dx)
+
+    def wheel_hires(self, dy_120: int = 0, dx_120: int = 0) -> None:
+        if dy_120 != 0:
+            self._ui.write(e.EV_REL, e.REL_WHEEL_HI_RES, dy_120)
+        if dx_120 != 0:
+            self._ui.write(e.EV_REL, e.REL_HWHEEL_HI_RES, dx_120)
 
     def wheel_absolute(self, degree: int = 0) -> None:
         self._ui.write(e.EV_ABS, e.ABS_WHEEL, degree)

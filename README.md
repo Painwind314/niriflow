@@ -7,7 +7,7 @@
 
 [English](./README.md) | [简体中文](./docs/README-zhCN.md)
 
-**A keyboard and mouse sharing client based on the Synergy protocol, designed for Wayland**
+**A lightweight pure-CLI Deskflow / Synergy (v1.8) client designed for `niri` (Wayland)**
 
 [Features](#features) • [Quick Start](#quick-start) • [Installation](#installation) • [Configuration](#configuration) • [Contributing](#contributing)
 
@@ -25,11 +25,11 @@ This project originated from the issue where many Wayland Compositors have not i
 
 | Feature          | Status           | Description                                                                |
 |------------------|------------------|----------------------------------------------------------------------------|
-| Remote Control   | ✅ Implemented   | Supports remote control of mouse and keyboard                              |
-| TLS Encryption   | ✅ Implemented   | Supports TLS/mTLS encrypted communication                                  |
-| Absolute Movement| ✅ Implemented   | Supports both absolute and relative mouse movement modes                  |
-| Clipboard Sharing| 🔄 To be Implemented | Can be used with [sync-clipboard](https://github.com/GOKORURI007/sync-clipboard) |
-| File Transfer    | 🔄 To be Implemented | -                                                                          |
+| Remote Control   | ✅ Implemented   | Mouse & keyboard sharing via `uinput`, native macOS/Windows/Linux KeyID + `DSOP` modifier remapping |
+| TLS Encryption   | ✅ Implemented   | Supports TLS/mTLS encrypted communication with fingerprint verification    |
+| Auto Reconnect   | ✅ Implemented   | Protocol keep-alive timeout detection with exponential backoff reconnect   |
+| niri Multi-Monitor | ✅ Implemented | Native `niri msg -j outputs` logical layout, scaling & multi-screen bounds |
+| Clipboard Sharing| ✅ Implemented   | Bidirectional text, HTML & PNG/BMP image sync via `wl-clipboard` (zero image lib deps) |
 
 
 - **Wayland Support**: Simulates input devices directly via the `uinput` kernel module without relying on the RemoteDesktop portal. Theoretically works on any device that supports uinput
@@ -247,9 +247,19 @@ Example:
     "mouse_backend": null,
     "keyboard_backend": null,
 
+    "clipboard": true,
+    "clipboard_backend": null,
+    "clipboard_primary": false,
+    "clipboard_max_size": 16777216,
+
     "abs_mouse_move": false,
     "mouse_move_threshold": 8,
     "mouse_pos_sync_freq": 2,
+
+    "keep_alive_timeout": 9.0,
+    "auto_reconnect": true,
+    "reconnect_interval": 2.0,
+    "reconnect_max_interval": 30.0,
 
     "tls": false,
     "mtls": false,

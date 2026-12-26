@@ -7,13 +7,13 @@ from pathlib import Path
 from typing import Literal
 
 from platformdirs import user_config_path, user_log_path
+from pynergy_protocol import DEFAULT_MAX_CLIPBOARD_SIZE
 
 LogLevel = Literal['TRACE', 'DEBUG', 'INFO', 'SUCCESS', 'WARNING', 'ERROR', 'CRITICAL']
-Available_Backends = Literal[
-    'uinput',
-    # 'pynput',
-    # 'libei',
-    # 'wlr'
+Available_Backends = Literal['uinput']
+Available_Clipboard_Backends = Literal[
+    'wl-clipboard',
+    'none',
 ]
 
 
@@ -33,6 +33,20 @@ class Config:
     mouse_pos_sync_freq: int = (
         2  # Sync frequency, sync actual mouse position with system every n moves
     )
+
+    # --- Connection ---
+    keep_alive_timeout: float = (
+        9.0  # Seconds without server traffic before disconnecting (<=0 disables)
+    )
+    auto_reconnect: bool = True
+    reconnect_interval: float = 2.0
+    reconnect_max_interval: float = 30.0
+
+    # --- Clipboard ---
+    clipboard: bool = True
+    clipboard_backend: Available_Clipboard_Backends | None = None
+    clipboard_primary: bool = False
+    clipboard_max_size: int = DEFAULT_MAX_CLIPBOARD_SIZE
 
     tls: bool = False
     mtls: bool = False

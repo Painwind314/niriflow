@@ -1,7 +1,9 @@
-from dataclasses import dataclass
+import struct
+from dataclasses import dataclass, field
+from typing import Self
 
 from .core import MsgBase, Registry
-from .protocol_types import MsgID
+from .protocol_types import ClipboardChunkMark, MsgID
 from .struct_types import (
     Bool,
     FixedString,
@@ -9,6 +11,7 @@ from .struct_types import (
     UInt8,
     UInt16,
     UInt32,
+    VarBytes,
     VarString,
 )
 
@@ -433,7 +436,7 @@ class DClipboardMsg(MsgBase):
         identifier: Clipboard identifier (1 byte)
         sequence: Sequence number (4 bytes)
         flag: Mark/flags (1 byte) - For streaming support (v1.6+)
-        data: Clipboard data (string)
+        data: Clipboard data (raw length-prefixed bytes)
 
     Examples:
         Primary clipboard, sequence 1, no flags, text "Hello World"
@@ -443,7 +446,27 @@ class DClipboardMsg(MsgBase):
     identifier: UInt8
     sequence: UInt32
     flag: UInt8
-    data: VarString
+    data: VarBytes
+
+    @classmethod
+    def unpack(cls, data: bytes) -> Self:
+        """Unpack DCLP supporting both v1.6+ (with mark byte) and legacy v1.0-v1.5 (without mark byte)."""
+        body = cls.before_unpack(data)
+        if len(body) >= 10:
+            flag = body[5]
+            v16_len = struct.unpack_from('>I', body, 6)[0]
+            if flag in (0, 1, 2, 3) and v16_len == len(body) - 10:
+                return super().unpack(data)
+
+        # Fallback for legacy Protocol v1.0-v1.5 ("DCLP%1i%4i%s", no flag byte)
+        if len(body) >= 9:
+            legacy_len = struct.unpack_from('>I', body, 5)[0]
+            if legacy_len == len(body) - 9:
+                identifier, sequence = struct.unpack_from('>BI', body, 0)
+                payload = bytes(body[9 : 9 + legacy_len])
+                return cls(identifier, sequence, int(ClipboardChunkMark.SINGLE), payload)
+
+        return super().unpack(data)
 
 
 @Registry.register(MsgID.DINF)
@@ -489,23 +512,54 @@ class DInfoMsg(MsgBase):
 class DSetOptionsMsg(MsgBase):
     """Set client options
 
-    Sets configuration options on the client. Options are sent as alternating
-    option ID and value pairs. The client should apply these settings to modify
-    its behavior.
+    Sets configuration options on the client. In Deskflow/Synergy wire format
+    (`"DSOP%4I"`), the payload begins with a 4-byte unsigned integer element count
+    followed by alternating 4-byte option ID and 4-byte option value integers.
 
     Attributes:
-        options: Option/value pairs (4-byte integer list)
-
-    Examples:
-        2 pairs: option 1 = value 1, option 2 = value 0
-        "DSOP\x00\x00\x00\x02\x00\x00\x00\x01\x00\x00\x00\x01\x00\x00\x00\x02\x00\x00\x00\x00"
+        options: List of (option_id, option_value) pairs
     """
 
-    paris: UInt32
+    _CUSTOM_CODEC = True
+    options: list[tuple[int, int]] = field(default_factory=list)
 
-    # TODO: Implement unpack method
-    # @classmethod
-    # def unpack(cls, data: bytes): ...
+    @classmethod
+    def unpack(cls, data: bytes) -> Self:
+        body = cls.before_unpack(data)
+        if len(body) < 4:
+            raise ValueError(f'DSOP payload too short: {len(body)} bytes')
+
+        (count,) = struct.unpack_from('>I', body, 0)
+        if count > 4096:
+            raise ValueError(f'DSOP option count exceeds limit: {count}')
+
+        remaining = len(body) - 4
+        # Standard Deskflow/Synergy `%4I` format: `count` is total uint32 elements (2 * pairs)
+        if remaining == count * 4:
+            raw_vals = list(struct.unpack_from(f'>{count}I', body, 4)) if count else []
+        # Fallback for pair-count encoding (count * 2 uint32 elements)
+        elif remaining == count * 8:
+            raw_vals = list(struct.unpack_from(f'>{count * 2}I', body, 4)) if count else []
+        else:
+            raise ValueError(
+                f'DSOP payload length mismatch: count={count}, remaining={remaining} bytes'
+            )
+
+        # Safely ignore any trailing odd element (prevents CVE-2026-63409 style OOB reads)
+        pair_end = len(raw_vals) - (len(raw_vals) % 2)
+        pairs = [(raw_vals[i], raw_vals[i + 1]) for i in range(0, pair_end, 2)]
+        return cls(options=pairs)
+
+    def pack(self) -> bytes:
+        flat: list[int] = []
+        for opt_id, opt_val in self.options:
+            flat.append(int(opt_id) & 0xFFFFFFFF)
+            flat.append(int(opt_val) & 0xFFFFFFFF)
+        payload = bytearray(b'DSOP')
+        payload.extend(struct.pack('>I', len(flat)))
+        if flat:
+            payload.extend(struct.pack(f'>{len(flat)}I', *flat))
+        return bytes(payload)
 
 
 @Registry.register(MsgID.DDRG)

@@ -75,6 +75,8 @@ class TestUIputDeviceCreation:
             assert ecodes.REL_Y in rel_events
             assert ecodes.REL_WHEEL in rel_events
             assert ecodes.REL_HWHEEL in rel_events
+            assert ecodes.REL_WHEEL_HI_RES in rel_events
+            assert ecodes.REL_HWHEEL_HI_RES in rel_events
 
     def test_capabilities_contains_key_events(self):
         """测试事件能力包含按键事件"""

@@ -11,6 +11,10 @@ class PynergyParser[T: MsgBase]:
     def __init__(self):
         self._buffer = bytearray()
 
+    def clear(self) -> None:
+        """Reset buffered bytes (e.g. on reconnect)."""
+        self._buffer.clear()
+
     def feed(self, data: bytes):
         """Store received raw bytes"""
         if not data:
@@ -74,16 +78,21 @@ class PynergyParser[T: MsgBase]:
                 )
                 return msg_obj
 
-            except (struct.error, UnicodeDecodeError, ValueError):
+            except (struct.error, UnicodeDecodeError, ValueError) as exc:
                 logger.opt(lazy=True).error(
                     '{log}',
-                    log=lambda: f'Failed to unpack message body (CODE: {packet[:4].decode()}): {e}',
+                    log=(
+                        lambda err=exc: (
+                            f'Failed to unpack message body (CODE: {packet[:4].decode()}): {err}'
+                        )
+                    ),
                 )
                 return None
 
-            except Exception:
+            except Exception as exc:
                 logger.opt(lazy=True).exception(
-                    '{log}', log=lambda: f'Unexpected error during message construction: {e}'
+                    '{log}',
+                    log=lambda err=exc: f'Unexpected error during message construction: {err}',
                 )
                 return None
 

@@ -7,7 +7,7 @@
 
 [English](../README.md) | [简体中文](./README-zhCN.md)
 
-**基于 Synergy 协议的键鼠共享客户端，专为 Wayland 设计**
+**专为 `niri`（Wayland）打造的极简纯 CLI Deskflow / Synergy（v1.8）协议被控端客户端**
 
 [功能特性](#功能特性) • [快速开始](#快速开始) • [安装指南](#安装) • [配置说明](#配置文件) • [贡献指南](#贡献指南)
 
@@ -28,11 +28,11 @@ Wayland 环境下的键鼠共享功能。
 
 | 功能     | 状态     | 说明                                                                     |
 |--------|--------|------------------------------------------------------------------------|
-| 远程控制   | ✅ 已实现  | 支持鼠标和键盘的远程控制                                                           |
-| TLS 加密 | ✅ 已实现  | 支持 TLS/mTLS 加密通信                                                       |
-| 绝对坐标移动 | ✅ 已实现  | 支持绝对和相对鼠标移动模式                                                          |
-| 剪贴板共享  | 🔄 待实现 | 可配合 [sync-clipboard](https://github.com/GOKORURI007/sync-clipboard) 使用 |
-| 文件传输   | 🔄 待实现 | -                                                                      |
+| 远程控制   | ✅ 已实现  | 通过 `uinput` 共享键鼠，原生兼容 macOS/Windows/Linux 键码与 `DSOP` 修饰键重映射 |
+| TLS 加密 | ✅ 已实现  | 支持 TLS/mTLS 加密通信与服务端指纹校验                                         |
+| 保活与重连 | ✅ 已实现  | KeepAlive 超时检测 + 指数退避自动重连                                          |
+| niri 多屏 | ✅ 已实现  | 原生通过 `niri msg -j outputs` 获取多显示器布局与缩放坐标                        |
+| 剪贴板共享  | ✅ 已实现  | 基于 `wl-clipboard` 的文本 / HTML / PNG 截图双向同步（零第三方图像依赖）         |
 
 
 - **Wayland 支持**：通过 `uinput` 内核模块直接模拟输入设备，无需依赖 RemoteDesktop portal，理论上任何支持
@@ -252,9 +252,19 @@ systemctl --user enable --now pynergy-client
     "mouse_backend": null,
     "keyboard_backend": null,
 
+    "clipboard": true,
+    "clipboard_backend": null,
+    "clipboard_primary": false,
+    "clipboard_max_size": 16777216,
+
     "abs_mouse_move": false,
     "mouse_move_threshold": 8,
     "mouse_pos_sync_freq": 2,
+
+    "keep_alive_timeout": 9.0,
+    "auto_reconnect": true,
+    "reconnect_interval": 2.0,
+    "reconnect_max_interval": 30.0,
 
     "tls": false,
     "mtls": false,

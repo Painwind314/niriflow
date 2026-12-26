@@ -1,3 +1,17 @@
+from .clipboard import (
+    DEFAULT_CLIPBOARD_CHUNK_SIZE,
+    DEFAULT_MAX_CLIPBOARD_SIZE,
+    ClipboardChunkAssembler,
+    ClipboardData,
+    bmp_to_dib,
+    chunk_clipboard_data,
+    dib_to_bmp,
+    dib_to_png,
+    hash_clipboard_data,
+    marshall_clipboard,
+    png_to_dib,
+    unmarshall_clipboard,
+)
 from .core import MsgBase, Registry
 from .messages import (
     CClipboardMsg,
@@ -34,7 +48,15 @@ from .messages import (
     QInfoMsg,
 )
 from .parser import PynergyParser
-from .protocol_types import ModifierKeyMask, MsgID
+from .protocol_types import (
+    ClipboardChunkMark,
+    ClipboardFormat,
+    ClipboardID,
+    KeyModifierID,
+    ModifierKeyMask,
+    MsgID,
+    OptionID,
+)
 from .struct_types import (
     Double,
     DoubleComplex,
@@ -56,11 +78,35 @@ from .struct_types import (
     UInt32,
     UInt64,
     ULInt32,
+    VarBytes,
     VarString,
     XPad,
 )
 
-_core_exports = [Registry, MsgBase, PynergyParser, MsgID, ModifierKeyMask]
+_core_exports = [
+    Registry,
+    MsgBase,
+    PynergyParser,
+    MsgID,
+    ModifierKeyMask,
+    OptionID,
+    KeyModifierID,
+    ClipboardID,
+    ClipboardFormat,
+    ClipboardChunkMark,
+    ClipboardData,
+    ClipboardChunkAssembler,
+    marshall_clipboard,
+    unmarshall_clipboard,
+    chunk_clipboard_data,
+    hash_clipboard_data,
+    dib_to_bmp,
+    dib_to_png,
+    bmp_to_dib,
+    png_to_dib,
+    DEFAULT_CLIPBOARD_CHUNK_SIZE,
+    DEFAULT_MAX_CLIPBOARD_SIZE,
+]
 
 # 自动收集所有消息类（继承自 MsgBase）
 _message_classes = [
@@ -119,6 +165,7 @@ _struct_types = [
     UInt32,
     UInt64,
     ULInt32,
+    VarBytes,
     VarString,
     XPad,
 ]
@@ -130,6 +177,24 @@ __all__ = [
     'PynergyParser',
     'MsgID',
     'ModifierKeyMask',
+    'OptionID',
+    'KeyModifierID',
+    # Clipboard
+    'ClipboardID',
+    'ClipboardFormat',
+    'ClipboardChunkMark',
+    'ClipboardData',
+    'ClipboardChunkAssembler',
+    'marshall_clipboard',
+    'unmarshall_clipboard',
+    'chunk_clipboard_data',
+    'hash_clipboard_data',
+    'dib_to_bmp',
+    'dib_to_png',
+    'bmp_to_dib',
+    'png_to_dib',
+    'DEFAULT_CLIPBOARD_CHUNK_SIZE',
+    'DEFAULT_MAX_CLIPBOARD_SIZE',
     # Message
     'HelloMsg',
     'HelloBackMsg',
@@ -184,6 +249,7 @@ __all__ = [
     'UInt32',
     'UInt64',
     'ULInt32',
+    'VarBytes',
     'VarString',
     'XPad',
 ]

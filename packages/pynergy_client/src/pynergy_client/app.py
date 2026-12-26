@@ -1,6 +1,8 @@
 import asyncio
+import contextlib
 import json
 import platform
+import signal
 import sys
 from dataclasses import fields, replace
 from pathlib import Path
@@ -16,9 +18,9 @@ from . import __version__
 from .client.client import PynergyClient
 from .client.dispatcher import MessageDispatcher
 from .client.handlers import PynergyHandler
-from .config import Available_Backends, Config, LogLevel
+from .config import Available_Backends, Available_Clipboard_Backends, Config, LogLevel
 from .i18n import _
-from .utils import init_backend, init_logger
+from .utils import init_backend, init_clipboard, init_logger
 
 app = typer.Typer(help=_('Pynergy Client'), add_completion=True)
 
@@ -35,7 +37,7 @@ def main(
     ctx: typer.Context,
     config: Annotated[
         Path, typer.Option(help=_('Path to the configuration file'))
-    ] = user_config_path(appname='pynergy', ensure_exists=True) / 'client-config.json',
+    ] = user_config_path(appname='pynergy', ensure_exists=False) / 'client-config.json',
     server: Annotated[
         str | None, typer.Option(help=_('Deskflow/Others server IP address'))
     ] = 'localhost',
@@ -47,6 +49,19 @@ def main(
     keyboard_backend: Annotated[
         Available_Backends | None, typer.Option(help=_('Keyboard backend'))
     ] = None,
+    clipboard: Annotated[
+        bool | None, typer.Option(help=_('Whether to enable clipboard sharing'))
+    ] = True,
+    clipboard_backend: Annotated[
+        Available_Clipboard_Backends | None, typer.Option(help=_('Clipboard backend'))
+    ] = None,
+    clipboard_primary: Annotated[
+        bool | None,
+        typer.Option(help=_('Whether to also sync primary selection (middle-click) clipboard')),
+    ] = False,
+    clipboard_max_size: Annotated[
+        int | None, typer.Option(help=_('Maximum clipboard payload size in bytes'))
+    ] = 16 * 1024 * 1024,
     tls: Annotated[bool | None, typer.Option(help=_('Whether to use tls'))] = False,
     mtls: Annotated[bool | None, typer.Option(help=_('Whether to use mtls'))] = False,
     tls_trust: Annotated[bool | None, typer.Option(help=_('Whether to trust the server'))] = False,
@@ -62,6 +77,22 @@ def main(
         int | None,
         typer.Option(help=_('Sync frequency, sync with system real position every n moves')),
     ] = 2,
+    keep_alive_timeout: Annotated[
+        float | None,
+        typer.Option(help=_('Keep-alive read timeout in seconds (<= 0 to disable)')),
+    ] = 9.0,
+    auto_reconnect: Annotated[
+        bool | None,
+        typer.Option(help=_('Automatically reconnect when the server disconnects')),
+    ] = True,
+    reconnect_interval: Annotated[
+        float | None,
+        typer.Option(help=_('Initial reconnect backoff interval in seconds')),
+    ] = 2.0,
+    reconnect_max_interval: Annotated[
+        float | None,
+        typer.Option(help=_('Maximum reconnect backoff interval in seconds')),
+    ] = 30.0,
     logger_name: Annotated[str | None, typer.Option(help=_('Logger name'))] = 'Pynergy',
     log_dir: Annotated[str | None, typer.Option(help=_('Log directory location'))] = user_log_path(
         appname='pynergy', appauthor=False
@@ -135,7 +166,8 @@ async def run_app(cfg: Config):
             f'Auto-detected screen size: {device_ctx.screen_size[0]}x{device_ctx.screen_size[1]}'
         )
 
-    handler = PynergyHandler(cfg, device_ctx, mouse, keyboard)
+    clipboard_manager = init_clipboard(cfg)
+    handler = PynergyHandler(cfg, device_ctx, mouse, keyboard, clipboard_manager=clipboard_manager)
     dispatcher = MessageDispatcher(handler)
     parser = PynergyParser()
     client = PynergyClient(
@@ -151,6 +183,19 @@ async def run_app(cfg: Config):
     # 2. Start Client listening
     client.listen_task = asyncio.create_task(client.run())
 
+    # 3. Install SIGINT/SIGTERM handlers for graceful systemd shutdown
+    loop = asyncio.get_running_loop()
+    installed_signals: list[int] = []
+
+    def _request_shutdown(sig_name: str) -> None:
+        logger.info(f'Received {sig_name}, shutting down gracefully...')
+        asyncio.create_task(client.stop())
+
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        with contextlib.suppress(NotImplementedError):
+            loop.add_signal_handler(sig, _request_shutdown, sig.name)
+            installed_signals.append(sig)
+
     try:
         await client.listen_task
     except asyncio.CancelledError:
@@ -161,6 +206,11 @@ async def run_app(cfg: Config):
         logger.error(f'Client error: {e}')
         sys.exit(1)
     finally:
-        # 3. Stop all tasks
-        await client.stop()
+        for sig in installed_signals:
+            with contextlib.suppress(NotImplementedError):
+                loop.remove_signal_handler(sig)
+        # 4. Stop all tasks and destroy virtual devices
+        await client.shutdown()
         worker_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await worker_task

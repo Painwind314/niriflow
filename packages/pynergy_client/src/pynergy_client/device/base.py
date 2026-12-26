@@ -20,6 +20,7 @@ class BaseDeviceContext(ABC):
     def __init__(self):
         self.platform_info: PlatformInfo = PlatformInfo()
         self.logical_pos: Tuple[int, int] = (0, 0)
+        self.screen_origin: Tuple[int, int] = (0, 0)
         self.screen_size: Tuple[int, int] = (0, 0)
         self.scale: float = 1.0
 
@@ -45,8 +46,11 @@ class BaseDeviceContext(ABC):
         and automatically update internal logical position.
         """
         # 1. Boundary clamping: prevent target coordinates from exceeding local screen range
-        clamped_x = max(0, min(target_x, self.screen_size[0]))
-        clamped_y = max(0, min(target_y, self.screen_size[1]))
+        min_x, min_y = self.screen_origin
+        max_x = min_x + self.screen_size[0]
+        max_y = min_y + self.screen_size[1]
+        clamped_x = max(min_x, min(target_x, max_x))
+        clamped_y = max(min_y, min(target_y, max_y))
 
         # 2. Calculate displacement (Delta)
         dx = clamped_x - self.logical_pos[0]
@@ -124,8 +128,20 @@ class BaseMouseVirtualDevice(BaseVirtualDevice):
 
     @abstractmethod
     def wheel_relative(self, dy: int = 0, dx: int = 0) -> None:
-        """Write wheel event"""
+        """Write discrete wheel notch event"""
         pass
+
+    def wheel_hires(self, dy_120: int = 0, dx_120: int = 0) -> None:
+        """Write high-resolution wheel delta (120 units per notch); optional."""
+        return None
+
+    def reconfigure_screen(
+        self,
+        screen_size: Tuple[int, int],
+        screen_origin: Tuple[int, int] = (0, 0),
+    ) -> None:
+        """Update absolute coordinate bounds after a display layout change; optional."""
+        return None
 
     @abstractmethod
     def wheel_absolute(self, degree: int = 0) -> None:

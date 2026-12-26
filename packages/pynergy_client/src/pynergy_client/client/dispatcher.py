@@ -19,9 +19,6 @@ class MessageDispatcher(DispatcherProtocol):
             self.handler, 'default_handler', self.handler.default_handler
         )
 
-        self.last_move_time = 0
-        self.throttle_interval = 0.016  # Approximately 60fps sampling rate
-
     def _build_handler_map(self) -> dict:
         """Scan all methods in handler instance that start with on_"""
         mapping = {}
@@ -56,7 +53,9 @@ class MessageDispatcher(DispatcherProtocol):
             try:
                 # Execute Handler and pass client
                 await task.handler(task.msg, task.client)
-            except Exception as e:
-                print(f'Worker-{worker_id} Error: {e}')
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception(f'Worker-{worker_id} error while handling {task.msg.CODE}')
             finally:
                 self.queue.task_done()

@@ -16,13 +16,14 @@ from cryptography.x509.oid import NameOID
 from loguru import logger
 
 from . import config
+from .clipboard import BaseClipboardBackend, ClipboardManager, WaylandClipboardBackend
 from .device import (
     BaseDeviceContext,
     BaseKeyboardVirtualDevice,
     BaseMouseVirtualDevice,
+    NiriDeviceContext,
     UInputKeyboardDevice,
     UInputMouseDevice,
-    WaylandDeviceContext,
 )
 from .device.base import PlatformInfo
 
@@ -77,56 +78,86 @@ def init_backend(
     device_ctx = None
     mouse = None
     keyboard = None
-    screen_size = (1920, 1080)  # fallback default
+    override_size = (
+        (cfg.screen_width, cfg.screen_height) if cfg.screen_width and cfg.screen_height else None
+    )
 
     platform_info = PlatformInfo()
-    match platform_info.platform.lower():
-        case 'linux':
-            match platform_info.session_type.lower():
-                case 'wayland':
-                    device_ctx = WaylandDeviceContext()
-                    device_ctx.update_screen_info()  # detect actual resolution early
-                    screen_size = device_ctx.screen_size
-                    if not cfg.mouse_backend:
-                        mouse = UInputMouseDevice(screen_size=screen_size)
-                    if not cfg.keyboard_backend:
-                        keyboard = UInputKeyboardDevice()
-                case _:
-                    raise NotImplementedError(
-                        f'Unsupported session type: {platform_info.session_type}'
-                    )
+    if platform_info.platform.lower() != 'linux':
+        raise NotImplementedError(f'Unsupported platform: {platform_info.platform}')
+    if platform_info.session_type.lower() != 'wayland':
+        raise NotImplementedError(f'Unsupported session type: {platform_info.session_type}')
 
-            logger.info(f'Using {platform_info.session_type} backend')
+    device_ctx = NiriDeviceContext(override_size=override_size)
+    device_ctx.update_screen_info()
+    screen_size = device_ctx.screen_size
+    screen_origin = device_ctx.screen_origin
+    logger.info(
+        f'Using niri Wayland context (origin={screen_origin}, size={screen_size[0]}x{screen_size[1]}, scale={device_ctx.scale})'
+    )
+
+    mouse_backend = cfg.mouse_backend or 'uinput'
+    match mouse_backend:
+        case 'uinput':
+            mouse = UInputMouseDevice(screen_size=screen_size, screen_origin=screen_origin)
         case _:
-            raise NotImplementedError(f'Unsupported platform: {platform_info.platform}')
+            raise ValueError(f'Unsupported mouse backend: {mouse_backend}')
 
-    if cfg.mouse_backend is not None:
-        match cfg.mouse_backend:
-            case 'uinput':
-                mouse = UInputMouseDevice(screen_size=screen_size)
-            case 'libei':
-                raise NotImplementedError('libei backend is WiP')
-            case 'wlr':
-                raise NotImplementedError('wlr backend is WiP')
-            case _:
-                raise ValueError(f'Unsupported mouse backend: {cfg.mouse_backend}')
-
-    if cfg.keyboard_backend is not None:
-        match cfg.keyboard_backend:
-            case 'uinput':
-                keyboard = UInputKeyboardDevice()
-            case 'libei':
-                raise NotImplementedError('libei backend is WiP')
-            case 'wlr':
-                raise NotImplementedError('wlr backend is WiP')
-            case _:
-                raise ValueError(f'Unsupported keyboard backend: {cfg.keyboard_backend}')
+    keyboard_backend = cfg.keyboard_backend or 'uinput'
+    match keyboard_backend:
+        case 'uinput':
+            keyboard = UInputKeyboardDevice()
+        case _:
+            raise ValueError(f'Unsupported keyboard backend: {keyboard_backend}')
 
     logger.info(f'Using {device_ctx.__class__.__name__} device context')
     logger.info(f'Using {mouse.__class__.__name__} mouse backend')
     logger.info(f'Using {keyboard.__class__.__name__} keyboard backend')
 
     return device_ctx, mouse, keyboard
+
+
+def init_clipboard(cfg: config.Config) -> ClipboardManager | None:
+    """Initialize clipboard sharing manager if enabled and supported."""
+    if not cfg.clipboard or cfg.clipboard_backend == 'none':
+        logger.info('Clipboard sharing is disabled')
+        return None
+
+    backend: BaseClipboardBackend | None = None
+    backend_name = cfg.clipboard_backend
+
+    if backend_name is None:
+        platform_info = PlatformInfo()
+        if (
+            platform_info.platform.lower() == 'linux'
+            and platform_info.session_type.lower() == 'wayland'
+        ):
+            backend_name = 'wl-clipboard'
+        else:
+            logger.warning(
+                f'No default clipboard backend for {platform_info.platform}/'
+                f'{platform_info.session_type}; clipboard sharing disabled'
+            )
+            return None
+
+    match backend_name:
+        case 'wl-clipboard':
+            if not WaylandClipboardBackend.is_available():
+                logger.warning(
+                    'wl-copy/wl-paste not found in PATH; clipboard sharing disabled '
+                    '(install wl-clipboard to enable)'
+                )
+                return None
+            backend = WaylandClipboardBackend(max_size=cfg.clipboard_max_size)
+        case _:
+            raise ValueError(f'Unsupported clipboard backend: {backend_name}')
+
+    logger.info(f'Using {backend.__class__.__name__} clipboard backend')
+    return ClipboardManager(
+        backend,
+        sync_primary=cfg.clipboard_primary,
+        max_size=cfg.clipboard_max_size,
+    )
 
 
 def generate_self_signed_pem(cfg: config.Config):

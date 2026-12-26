@@ -17,7 +17,7 @@ from loguru import logger
 
 from .protocol_types import MsgID
 
-OpCode: TypeAlias = Literal['FIX_VAL', 'FIX_STR', 'VAR_STR']
+OpCode: TypeAlias = Literal['FIX_VAL', 'FIX_STR', 'VAR_STR', 'VAR_BYTES']
 InstructionType: TypeAlias = list[tuple[OpCode, int, str]]
 T = TypeVar('T', bound='MsgBase')
 
@@ -33,6 +33,9 @@ class MsgBase[T]:
     def __init_subclass__(cls: T, **kwargs):
         # Prevent dataclass(slots=True) from repeatedly executing when rebuilding a class
         if '_format_initialized' in cls.__dict__:
+            return
+        if cls.__dict__.get('_CUSTOM_CODEC', False):
+            setattr(cls, '_format_initialized', True)
             return
         # --- compile format ---
         hints = get_type_hints(cls, include_extras=True)
@@ -51,6 +54,9 @@ class MsgBase[T]:
                 op: OpCode
                 if struct_char == 'Is':
                     op = 'VAR_STR'
+                    size = 4  # Size of the length prefix only
+                elif struct_char == 'Ibytes':
+                    op = 'VAR_BYTES'
                     size = 4  # Size of the length prefix only
                 elif 's' in struct_char:
                     op = 'FIX_STR'
@@ -140,6 +146,30 @@ class MsgBase[T]:
                             ),
                         )
 
+                    elif op == 'VAR_BYTES':
+                        # Unpack length-prefixed raw bytes: Read 4 bytes of length first
+                        if offset + 4 > len(data):
+                            raise ValueError('The length of the variable bytes is incomplete')
+
+                        length = struct.unpack_from('>I', data, offset)[0]
+                        offset += size
+
+                        if offset + length > len(data):
+                            raise ValueError(
+                                f'Variable length bytes data is incomplete: '
+                                f'declared length={length}, available data={len(data) - offset}'
+                            )
+
+                        val = bytes(data[offset : offset + length])
+                        args.append(val)
+                        offset += length
+                        logger.opt(lazy=True).trace(
+                            '{log}',
+                            log=lambda: (
+                                f'Unpack variable bytes: length={length}, new offset={offset}'
+                            ),
+                        )
+
                 except UnicodeDecodeError as e:
                     raise ValueError(f'UTF-8 decoding fails in directive {i} ({op}): {e}') from e
                 except struct.error as e:
@@ -162,10 +192,10 @@ class MsgBase[T]:
             )
             return result
 
-        except Exception:
+        except Exception as exc:
             logger.opt(lazy=True).error(
                 '{log}',
-                log=lambda: f'Unpacking {cls.__name__} failed: {e}',
+                log=lambda err=exc: f'Unpacking {cls.__name__} failed: {err}',
             )
             raise
 
@@ -254,15 +284,27 @@ class MsgBase[T]:
                                 f'Encoding a variable string field {field_def.name} fails: {e}'
                             ) from e
 
+                    elif op == 'VAR_BYTES':
+                        # Handling Variable Bytes (Synergy Style: 4-byte Length + Raw Bytes)
+                        b_bytes = val.encode('utf-8') if isinstance(val, str) else bytes(val)
+                        length = len(b_bytes)
+                        length_bytes = struct.pack('>I', length)
+                        result.extend(length_bytes)
+                        result.extend(b_bytes)
+                        logger.opt(lazy=True).trace(
+                            '{log}',
+                            log=lambda: f'Packing variable bytes: length={length}',
+                        )
+
                 except struct.error as e:
                     raise ValueError(
                         f'Packing field {field_def.name} (directive {i}) '
                         f'failed with format={fmt}: {e}'
                     ) from e
-                except Exception:
+                except Exception as exc:
                     logger.opt(lazy=True).error(
                         '{log}',
-                        log=lambda: f'Error with packaging field {field_def.name}: {e}',
+                        log=lambda err=exc: f'Error with packaging field {field_def.name}: {err}',
                     )
                     raise
 
@@ -277,10 +319,10 @@ class MsgBase[T]:
             )
             return final_result
 
-        except Exception:
+        except Exception as exc:
             logger.opt(lazy=True).error(
                 '{log}',
-                log=lambda: f'Pack {self.__class__.__name__} failed: {e}',
+                log=lambda err=exc: f'Pack {self.__class__.__name__} failed: {err}',
             )
             raise
 

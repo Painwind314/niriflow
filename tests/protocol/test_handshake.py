@@ -56,16 +56,19 @@ class TestHelloMsg:
         assert msg.major == expected_major
         assert msg.minor == expected_minor
 
-        assert f'解包后剩余 {trailing_num} 字节未处理的数据' in propagate_logs.text
+        assert (
+            f'{trailing_num} bytes of unprocessed data remaining after unpacking'
+            in propagate_logs.text
+        )
 
     @pytest.mark.parametrize(
         'msg_raw, expected_exception, match_text',
         [
-            (b'', ValueError, '数据不足'),
-            (b'   ', ValueError, '结构体解包失败'),
-            (b'\n', ValueError, '结构体解包失败'),
+            (b'', ValueError, 'Insufficient data'),
+            (b'   ', ValueError, 'Struct unpacking fails'),
+            (b'\n', ValueError, 'Struct unpacking fails'),
             (None, TypeError, 'NoneType'),
-            (b'False\x00\x01\x00\x08', ValueError, '数据不足'),
+            (b'False\x00\x01\x00\x08', ValueError, 'Insufficient data'),
         ],
     )
     def test_unpack_error(self, msg_raw, expected_exception, match_text):
@@ -134,16 +137,19 @@ class TestHelloBackMsg:
         assert msg.minor == expected_minor
         assert msg.name == expected_name
 
-        assert f'解包后剩余 {trailing_num} 字节未处理的数据' in propagate_logs.text
+        assert (
+            f'{trailing_num} bytes of unprocessed data remaining after unpacking'
+            in propagate_logs.text
+        )
 
     @pytest.mark.parametrize(
         'msg_raw, expected_exception, match_text',
         [
-            (b'', ValueError, '数据不足'),
-            (b'   ', ValueError, '结构体解包失败'),
-            (b'\n', ValueError, '结构体解包失败'),
+            (b'', ValueError, 'Insufficient data'),
+            (b'   ', ValueError, 'Struct unpacking fails'),
+            (b'\n', ValueError, 'Struct unpacking fails'),
             (None, TypeError, 'NoneType'),
-            (b'False\x00\x01\x00\x08', ValueError, '数据不足'),
+            (b'False\x00\x01\x00\x08', ValueError, 'Insufficient data'),
         ],
     )
     def test_unpack_error(self, msg_raw, expected_exception, match_text):

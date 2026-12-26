@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import Enum
 from typing import TYPE_CHECKING, Protocol
@@ -28,6 +29,8 @@ class ClientProtocol(Protocol):
     state: ClientState
     listen_task: asyncio.Task | None
     running: bool
+    should_reconnect: bool
+    protocol_version: tuple[int, int]
 
     reader: asyncio.StreamReader | None
     writer: asyncio.StreamWriter | None
@@ -41,7 +44,11 @@ class ClientProtocol(Protocol):
 
     async def send_message(self, data: bytes): ...
 
+    async def send_messages(self, payloads: Sequence[bytes]) -> None: ...
+
     async def close(self): ...
+
+    async def shutdown(self): ...
 
     async def stop(self): ...
 
