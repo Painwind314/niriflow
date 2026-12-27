@@ -1,6 +1,6 @@
 import pytest
 
-from packages.pynergy_protocol.src.pynergy_protocol import HelloBackMsg, HelloMsg
+from packages.niriflow_protocol.src.niriflow_protocol import HelloBackMsg, HelloMsg
 
 
 class TestHelloMsg:

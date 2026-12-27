@@ -1,414 +1,245 @@
-<div style="text-align: center;">
+<div align="center">
 
-# Pynergy
+# Niriflow
 
-![GitHub License](https://img.shields.io/github/license/GOKORURI007/pynergy?link=https%3A%2F%2Fgithub.com%2FGOKORURI007%2Fpynergy%2Fblob%2Fmaster%2FLICENSE)
+![License](https://img.shields.io/github/license/Painwind314/niriflow)
 ![Python Version](https://img.shields.io/badge/python-3.13%2B-blue)
+![Compositor](https://img.shields.io/badge/wayland-niri-blueviolet)
 
-[English](../README.md) | [简体中文](./README-zhCN.md)
+[English](../README.md) | **简体中文**
 
-**专为 `niri`（Wayland）打造的极简纯 CLI Deskflow / Synergy（v1.8）协议被控端客户端**
+**专为 [`niri`](https://github.com/YaLTeR/niri)（Wayland）打造的极简、纯 CLI Deskflow / Synergy（v1.8）协议被控端客户端。**
 
-[功能特性](#功能特性) • [快速开始](#快速开始) • [安装指南](#安装) • [配置说明](#配置文件) • [贡献指南](#贡献指南)
+[特性](#特性) • [环境准备](#环境准备) • [快速开始](#快速开始) • [配置说明](#配置说明) • [项目结构](#项目结构)
 
 </div>
 
 ---
 
-Pynergy 是一个基于 Synergy 协议的键鼠共享客户端，理论上兼容所有基于 Synergy 协议的同类软件（如
-Deskflow）。
+## 为什么做 Niriflow？
 
-该项目源于大量 Wayland Compositor 没有实现 RemoteDesktop portal，导致无法使用 Deskflow
-共享键鼠的问题。Pynergy 通过直接使用 `uinput` 内核模块来模拟输入设备，绕过了 Wayland 的限制，实现了在
-Wayland 环境下的键鼠共享功能。
+**Deskflow** 等主流跨平台键鼠共享软件在 Wayland 下依赖 `xdg-desktop-portal`（`RemoteDesktop` / `InputCapture`），而在 **niri** 这类滚动平铺合成器上往往不可用或不完整。
 
-## 功能特性
+**Niriflow** 直接实现标准 **Deskflow / Synergy v1.8** 网络协议，与主控机（macOS / Windows / Linux 上的 Deskflow）无缝直连，同时在本地深度贴合 **niri**：
 
-### 客户端
+- 通过 Linux 内核 **`uinput`** 直接注入键鼠事件，无需 RemoteDesktop portal；
+- 通过 **`niri msg -j`** 原生获取多显示器逻辑布局、缩放比与显示器热插拔事件；
+- 基于 **`wl-clipboard`** 实现文本、HTML 与 PNG/BMP 截图双向同步（纯标准库转换，零第三方图像依赖）；
+- 极简 **纯 CLI 守护进程**，优雅支持 `systemd --user` 常驻。
 
-| 功能     | 状态     | 说明                                                                     |
-|--------|--------|------------------------------------------------------------------------|
-| 远程控制   | ✅ 已实现  | 通过 `uinput` 共享键鼠，原生兼容 macOS/Windows/Linux 键码与 `DSOP` 修饰键重映射 |
-| TLS 加密 | ✅ 已实现  | 支持 TLS/mTLS 加密通信与服务端指纹校验                                         |
-| 保活与重连 | ✅ 已实现  | KeepAlive 超时检测 + 指数退避自动重连                                          |
-| niri 多屏 | ✅ 已实现  | 原生通过 `niri msg -j outputs` 获取多显示器布局与缩放坐标                        |
-| 剪贴板共享  | ✅ 已实现  | 基于 `wl-clipboard` 的文本 / HTML / PNG 截图双向同步（零第三方图像依赖）         |
+### 定位与边界
 
+- **专注 `niri`**：只面向 `niri`（Wayland）深度打磨，不背 X11 / Hyprland / Portal 的历史包袱；
+- **只做 Client（被控端）**：主控端交给 macOS / Windows / Linux 上的 Deskflow；
+- **严守标准协议**：零服务端侵入，不依赖任何自定义服务端插件或伴生程序；
+- **纯 CLI**：无 GUI、无托盘、无弹窗，纯日志与配置文件驱动。
 
-- **Wayland 支持**：通过 `uinput` 内核模块直接模拟输入设备，无需依赖 RemoteDesktop portal，理论上任何支持
-  uinput 的设备均可使用
-- **多后端架构**：模块化设计，便于扩展不同的输入后端
-- **国际化支持**：内置中英文语言包
-- **灵活配置**：支持命令行参数和配置文件两种方式
+---
 
-## 安装
+## 特性
 
-### 1. 从源码安装
-
-> 可能需要安装 `libevdev` `libxkbcommon` `linuxHeaders` `libinput`。
-
-```bash
-git clone https://github.com/GOKORURI007/pynergy.git
-cd pynergy
-uv sync --all-packages
-uv run main.py --help
-# 或者
-uv run pyinstaller pynergy-client.spec --clean
-./dist/pynergy-client --help
-```
-
-### 2. 从 Release 安装
-
-[Release](https://github.com/GOKORURI007/pynergy/releases)
-
-### 3. NixOS 安装
-
-1. 在 `flake.nix` 中添加 `pynergy` input
-
-```bash
-inputs = {
-    #  ...
-    pynergy-client = {
-      url = "github:GOKORURI007/pynergy";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-}
-```
-
-2. 在 `configuration.nix` 中添加 `pynergy` 包
-
-```bash
-environment.systemPackages = [
-  inputs.pynergy.packages.${stdenv.hostPlatform.system}.default
-];
-```
+| 模块 | 能力 |
+|---|---|
+| **协议（v1.8）** | 完整握手、`TCP_NODELAY`、`DSOP`/`CROP` 服务端选项（修饰键重映射、心跳间隔、相对鼠标、剪贴板开关/上限）、KeepAlive 超时判定与指数退避自动重连 |
+| **键盘** | 统一的跨 OS `KeyID` 映射（原生开箱兼容 macOS Deskflow 的 `0xEFxx`/Command 键与 Windows/Linux 服务端）、按 `KeyButton` 关联按下/释放防止卡键、锁键 LED 同步 |
+| **鼠标与滚轮** | 绝对/相对移动、可配置节流、横纵双向高分辨率平滑滚动（`REL_WHEEL_HI_RES` / `REL_HWHEEL_HI_RES` + 120 单位离散刻度累加） |
+| **niri 屏幕集成** | 通过 `niri msg -j outputs` 计算多屏虚拟桌面原点与范围；监听 `niri msg -j event-stream` 在显示器热插拔或缩放变化时自动重建 `uinput` 边界并上报 `DINF`（等待 `CIAK` 同步） |
+| **剪贴板共享** | 双向 v1.6+ 流式分片（`CCLP`/`DCLP`），支持 UTF-8 文本、HTML 与图片；纯 Python 标准库 `zlib` 实现 24/32-bit **PNG ↔ DIB** 互转（直接打通跨系统截图粘贴），内置防回环与密码管理器敏感内容跳过 |
+| **安全加密** | 支持 TLS / mTLS 加密与服务端证书 SHA-256 指纹校验（`known_hosts.json`） |
 
 ---
 
 ## 环境准备
 
-> 可选：通过 `wlr-randr` 获取屏幕信息
+1. **Linux + `niri`**（Wayland），Python **3.13+** 与 [`uv`](https://docs.astral.sh/uv/)。
+2. 当前用户拥有 **`/dev/uinput`** 读写权限。
+3. 安装 **`wl-clipboard`**（`wl-copy` / `wl-paste`）用于剪贴板同步*（可选；未安装时仅提示警告并自动禁用剪贴板，不影响键鼠控制）*。
 
-> ⚠️ **重要**：目前 **pynergy** 依赖 `uinput` 内核模块来模拟输入设备。为了让程序能够正常运行，你需要确保当前用户拥有访问
-> `/dev/uinput` 的权限。
+### 配置 `/dev/uinput` 权限
 
-### 1. 通用 Linux 配置 (udev 规则)
-
-在大多数主流发行版（如 Ubuntu, Debian, Arch, Fedora）中，推荐通过 `udev` 规则永久解决权限问题：
-
-* **创建规则文件**
-  创建一个名为 `/etc/udev/rules.d/99-pynergy.rules` 的文件，内容如下：
+创建规则文件 `/etc/udev/rules.d/99-niriflow.rules`：
 
 ```udev
 KERNEL=="uinput", GROUP="input", MODE="0660", OPTIONS+="static_node=uinput"
 ```
 
-* **配置用户组：**
-  将你的当前用户加入 `input` 组：
+将当前用户加入 `input` 组并加载模块：
 
 ```bash
-sudo usermod -aG input $USER
-```
-
-* **加载模块：**
-  确保 `uinput` 模块已加载：
-
-```bash
+sudo usermod -aG input "$USER"
 sudo modprobe uinput
+# 修改用户组后需要重新登录桌面会话生效
 ```
 
-> **注意：** 修改用户组后，通常需要 **注销并重新登录** 才能生效。
-
-### 2. 特定发行版配置
-
-#### NixOS
-
-在 NixOS 中，你不应该手动修改 `/etc` 或使用 `usermod`。请在你的 `configuration.nix` 中添加以下配置：
+**NixOS** 可直接在 `configuration.nix` 中声明：
 
 ```nix
-{config, pkgs, ...}:
-
 {
-  # 允许用户访问 uinput
   services.udev.extraRules = ''
-    # 允许 input 组读写 evdev 设备
-    KERNEL=="event*", NAME="input/%k", MODE="0660", GROUP="input"
-    # 允许 input 组读写 uinput 设备
     KERNEL=="uinput", MODE="0660", GROUP="input", OPTIONS+="static_node=uinput"
   '';
-
-  # 将你的用户加入 input 组
-  users.users.<your_username>.extraGroups = [ "input" ];
-
-  # 确保内核模块在启动时加载
+  users.users.<你的用户名>.extraGroups = [ "input" ];
   boot.kernelModules = [ "uinput" ];
 }
 ```
 
-#### Arch Linux / Fedora
-
-这些发行版通常已经预设了 `input` 组。你只需要执行上述的 `usermod` 命令，并确保 `uinput` 模块在启动时自动加载：
-
-```bash
-echo "uinput" | sudo tee /etc/modules-load.d/uinput.conf
-```
-
-### 3. 验证配置
-
-配置完成后，可以通过以下命令检查权限是否正确：
+验证权限：
 
 ```bash
 ls -l /dev/uinput
+# 正常输出类似：crw-rw---- 1 root input ... /dev/uinput
 ```
 
-如果输出显示所属组为 `input` 且具有读写权限（`crw-rw----`），则说明配置成功。
+---
 
 ## 快速开始
 
-### 1. 命令行启动
+### 1. 源码运行（`uv`）
 
 ```bash
-pynergy-client --server 192.168.1.1 --client-name my-client
+git clone git@github.com:Painwind314/niriflow.git
+cd niriflow
+uv sync --all-packages
+
+# 连接你的 Deskflow 服务端
+uv run niriflow --server 192.168.10.55 --client-name Alice
+
+# 开启调试日志排查键鼠/剪贴板事件
+uv run niriflow --server 192.168.10.55 --client-name Alice --log-level-stdout DEBUG
 ```
 
-详细选项：
+### 2. 配置 `systemd --user` 后台常驻
 
 ```bash
-pynergy-client --help
-
-╭─ Options ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ --config                                         PATH                                               Path to the configuration file                                            │
-│                                                                                                     [default: /home/yjc/.config/pynergy/client-config.json]                   │
-│ --server                                         TEXT                                               Deskflow/Others server IP address [default: localhost]                    │
-│ --port                                           INTEGER                                            Port number [default: 24800]                                              │
-│ --client-name                                    TEXT                                               Client name [default: sipl-yjc]                                           │
-│ --mouse-backend                                  [uinput]                                           Mouse backend                                                             │
-│ --keyboard-backend                               [uinput]                                           Keyboard backend                                                          │
-│ --tls                     --no-tls                                                                  Whether to use tls [default: no-tls]                                      │
-│ --mtls                    --no-mtls                                                                 Whether to use mtls [default: no-mtls]                                    │
-│ --tls-trust               --no-tls-trust                                                            Whether to trust the server [default: no-tls-trust]                       │
-│ --screen-width                                   INTEGER                                            Screen width                                                              │
-│ --screen-height                                  INTEGER                                            Screen height                                                             │
-│ --abs-mouse-move          --no-abs-mouse-move                                                       Whether to use absolute displacement [default: no-abs-mouse-move]         │
-│ --mouse-move-threshold                           INTEGER                                            Unit: ms, balances smoothness and performance [default: 8]                │
-│ --mouse-pos-sync-freq                            INTEGER                                            Sync frequency, sync with system real position every n moves [default: 2] │
-│ --logger-name                                    TEXT                                               Logger name [default: Pynergy]                                            │
-│ --log-dir                                        TEXT                                               Log directory location [default: /home/yjc/.local/state/pynergy/log]      │
-│ --log-file                                       TEXT                                               Log file name [default: pynergy.log]                                      │
-│ --log-level-file                                 [TRACE|DEBUG|INFO|SUCCESS|WARNING|ERROR|CRITICAL]  File log level [default: WARNING]                                         │
-│ --log-level-stdout                               [TRACE|DEBUG|INFO|SUCCESS|WARNING|ERROR|CRITICAL]  Console log level [default: INFO]                                         │
-│ --help                                                                                              Show this message and exit.                                               │
-╰───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-```
-
-### 2. systemd 服务配置（自动重启）
-
-创建 systemd 服务文件以实现开机自启和崩溃自动恢复：
-
-```bash
-cat > ~/.config/systemd/user/pynergy-client.service << 'EOF'
+mkdir -p ~/.config/systemd/user
+cat > ~/.config/systemd/user/niriflow.service << 'EOF'
 [Unit]
-Description=Pynergy Client - Synergy Protocol KVM Client
+Description=Niriflow - Deskflow/Synergy Client for niri
 PartOf=graphical-session.target
 After=graphical-session.target
 
 [Service]
-ExecStart=/path/to/pynergy-client --server 192.168.1.1 --client-name my-client
+ExecStart=/path/to/niriflow/.venv/bin/niriflow --server 192.168.10.55 --client-name Alice
 Restart=always
 RestartSec=5
 Type=simple
-StartLimitBurst=15
-StartLimitIntervalSec=120
 
 [Install]
 WantedBy=default.target
 EOF
-```
 
-然后启用并启动服务：
-
-```bash
 systemctl --user daemon-reload
-systemctl --user enable --now pynergy-client
+systemctl --user enable --now niriflow
 ```
 
-### 3. TLS/mTLS
+> **TLS 提示**：如果启用了 `--tls` 或 `--mtls` 且未传 `--tls-trust`，首次连接需要先在终端交互运行一次以确认并保存服务端指纹，之后再交给 systemd 后台运行。
 
-⚠️ **重要**: 第一次连接时需要通过命令行启动进行确认，不能直接使用 systemd 服务。
+### 3. Nix Flake
 
-## 配置文件
-
-配置文件默认位于 `~/.config/pynergy/client-config.json`，可通过 `--config` 选项指定配置文件路径。
-
-示例：
-
-```json
-{
-    "server": "localhost",
-    "port": 24800,
-    "client_name": "Pynergy",
-    "screen_width": null,
-    "screen_height": null,
-    "mouse_backend": null,
-    "keyboard_backend": null,
-
-    "clipboard": true,
-    "clipboard_backend": null,
-    "clipboard_primary": false,
-    "clipboard_max_size": 16777216,
-
-    "abs_mouse_move": false,
-    "mouse_move_threshold": 8,
-    "mouse_pos_sync_freq": 2,
-
-    "keep_alive_timeout": 9.0,
-    "auto_reconnect": true,
-    "reconnect_interval": 2.0,
-    "reconnect_max_interval": 30.0,
-
-    "tls": false,
-    "mtls": false,
-    "tls_trust": false,
-    "pem_path": "~/.config/pynergy/pynergy.pem",
-
-    "logger_name": "Pynergy",
-    "log_dir": "~/.local/state/pynergy/log",
-    "log_file": "pynergy.log",
-    "log_level_file": "WARNING",
-    "log_level_stdout": "INFO"
-}
+```nix
+inputs.niriflow = {
+  url = "github:Painwind314/niriflow";
+  inputs.nixpkgs.follows = "nixpkgs";
+};
 ```
-
-## 项目结构
-
-```
-pynergy/
-├── packages/
-│   ├── pynergy_client/          # 客户端实现
-│   │   ├── src/pynergy_client/
-│   │   │   ├── app.py           # 应用入口和 CLI 定义
-│   │   │   ├── config.py        # 配置管理
-│   │   │   ├── i18n.py          # 国际化支持
-│   │   │   ├── utils.py         # 工具函数
-│   │   │   ├── client/          # 客户端核心逻辑
-│   │   │   │   ├── client.py    # 客户端主类
-│   │   │   │   ├── dispatcher.py # 消息分发器
-│   │   │   │   ├── handlers.py  # 协议消息处理器
-│   │   │   │   └── protocols.py # 协议实现
-│   │   │   ├── device/          # 输入设备模拟
-│   │   │   │   ├── base.py      # 设备基类定义
-│   │   │   │   ├── device.py    # 设备工厂
-│   │   │   │   ├── backends/    # 后端实现
-│   │   │   │   │   └── vdev_uinput.py  # uinput 后端
-│   │   │   │   └── context/     # 设备上下文
-│   │   │   │       └── device_ctx_wayland.py  # Wayland 上下文
-│   │   │   └── keymaps/         # 键盘映射转换
-│   │   │       ├── base.py      # 映射基类
-│   │   │       ├── hid_map.py   # HID 映射
-│   │   │       ├── synergy_map.py # Synergy 映射
-│   │   │       ├── vk_map.py    # Virtual Key 映射
-│   │   │       ├── ecode_map.py # Event Code 映射
-│   │   │       └── utils.py     # 映射工具
-│   │   └── pyproject.toml
-│   │
-│   └── pynergy_protocol/        # Synergy 协议实现
-│       └── src/pynergy_protocol/
-│           ├── core.py          # 协议核心逻辑
-│           ├── messages.py      # 消息定义
-│           ├── parser.py        # 消息解析器
-│           ├── protocol_types.py # 协议类型
-│           └── struct_types.py  # 结构体类型
-│
-├── docs/                        # 文档目录
-│   ├── README-zhCN.md          # 中文文档
-│   └── project_structure.md    # 项目结构详解
-│
-├── justfile                     # 任务运行器配置
-├── pyproject.toml              # 项目配置
-└── flake.nix                   # Nix flake 配置
-```
-
-### 架构说明
-
-- **pynergy_protocol**：独立于客户端的协议实现库，负责 Synergy 协议的消息解析、打包和类型定义
-- **pynergy_client**：客户端主程序，集成协议库并提供输入设备模拟、键盘映射转换等功能
-- **模块化设计**：设备后端、键盘映射、协议处理均为独立模块，便于扩展和维护
-
-## 贡献指南
-
-### 代码规范
-
-提交前请通过 `ruff` 格式化代码：
-
-```bash
-uv run scripts/format.py
-# 或
-just format
-```
-
-### 构建可执行文件
-
-```bash
-uv run pyinstaller pynergy-client.spec
-```
-
-### 功能修改指南
-
-#### 示例 1：添加新的输入后端
-
-1. 在 `packages/pynergy_client/src/pynergy_client/device/backends/` 中创建新文件
-   `vdev_[backend_name].py`
-2. 继承 `BaseMouseVirtualDevice` 或 `BaseKeyboardVirtualDevice` 基类
-3. 实现基类中的所有 `abstractmethod` 方法
-4. 修改 `utils.py`[utils.py](../packages/pynergy_client/src/pynergy_client/utils.py) 中的 `init_backend` 方法，添加对应的 case 分支
-5. 在 `config.py`[config.py](../packages/pynergy_client/src/pynergy_client/config.py) 中的 `Available_Backends` 中注册新后端
-
-#### 示例 2：扩展 Synergy 协议功能
-
-> 💡 ** 提示 **：不建议通过 Synergy 协议实现剪贴板 / 文件共享，即使是 Deskflow 这样的成熟实现在这方面也不够稳定。
-
-实现步骤：
-
-1. 在 [messages.py](../packages/pynergy_protocol/src/pynergy_protocol/messages.py)`messages.py`
-   的注释或 [Deskflow 官方文档](https://deskflow.github.io/deskflow/protocol_reference.html)
-   中查找对应的消息类型
-2. 修改 [messages.py](../packages/pynergy_protocol/src/pynergy_protocol/messages.py)`messages.py` 中对应的消息类，根据需要重写 `pack` 或 `unpack` 方法
-3. 在 [handlers.py](../packages/pynergy_client/src/pynergy_client/client/handlers.py)`handlers.py` 中添加相应的消息处理器，实现具体功能
-
-## Known Issue
-
-- 快速在两个屏幕之间移动鼠标会导致一段时间无法选取文本
-
-## 常见问题
-
-### Q: 为什么在 Wayland 下需要使用 uinput？
-
-A: Wayland 安全模型限制了 X11 时代的输入注入方式（如 XTest）。uinput 是 Linux 内核提供的标准输入模拟接口，不受
-Wayland 限制，因此是 Wayland 环境下实现键鼠共享的最佳方案。
-
-### Q: 是否支持 macOS 或 Windows？
-
-A: 目前仅支持 Linux，主要针对使用 Wayland 的发行版。macOS 和 Windows 使用 Deskflow 即可。
-
-### Q: 如何调试连接问题？
-
-A: 可以通过以下方式启用详细日志：
-
-```bash
-pynergy-client --server <ip> --log-level-stdout DEBUG --log-level-file TRACE
-```
-
-日志文件默认位于 `~/.local/state/pynergy/log/pynergy.log`
-
-## 致谢
-
-- [Synergy](https://github.com/symless/synergy-core) - 原始协议实现
-- [Deskflow](https://github.com/deskflow/deskflow) - Synergy 的开源分支
 
 ---
 
-<div style="text-align: center;">
+## 配置说明
 
-**如果觉得这个项目对你有帮助，请给个 Star ⭐**
+配置优先级：**命令行参数 > JSON 配置文件 > 默认值**。
+默认配置文件位于 `~/.config/niriflow/client-config.json`（可通过 `--config` 指定）。
 
-</div>
+```json
+{
+  "server": "192.168.10.55",
+  "port": 24800,
+  "client_name": "Niriflow",
+  "screen_width": null,
+  "screen_height": null,
+  "mouse_backend": "uinput",
+  "keyboard_backend": "uinput",
+
+  "abs_mouse_move": false,
+  "mouse_move_threshold": 8,
+  "mouse_pos_sync_freq": 2,
+
+  "keep_alive_timeout": 9.0,
+  "auto_reconnect": true,
+  "reconnect_interval": 2.0,
+  "reconnect_max_interval": 30.0,
+
+  "clipboard": true,
+  "clipboard_backend": null,
+  "clipboard_primary": false,
+  "clipboard_max_size": 16777216,
+
+  "tls": false,
+  "mtls": false,
+  "tls_trust": false,
+  "pem_path": "~/.config/niriflow/niriflow.pem",
+
+  "logger_name": "Niriflow",
+  "log_dir": "~/.local/state/niriflow/log",
+  "log_file": "niriflow.log",
+  "log_level_file": "WARNING",
+  "log_level_stdout": "INFO"
+}
+```
+
+常用命令行参数：
+
+- `--clipboard / --no-clipboard`：开启或关闭剪贴板共享（默认开启）。
+- `--clipboard-primary`：同时同步 Wayland 中键主选区（primary selection）。
+- `--abs-mouse-move`：每次移动均使用绝对坐标。
+- `--auto-reconnect / --no-auto-reconnect`：开关断线自动重连（指数退避）。
+- `--keep-alive-timeout <秒>`：超过指定秒数未收到服务端消息则主动断开重连（默认 `9.0`，`<= 0` 关闭）。
+- `--tls` / `--mtls` / `--tls-trust`：TLS 加密选项。
+
+完整参数列表请执行 `uv run niriflow --help`。
+
+---
+
+## 项目结构
+
+```text
+niriflow/
+├── main.py                                  # 便捷启动入口
+├── packages/
+│   ├── niriflow_protocol/                   # 独立 Deskflow/Synergy v1.8 协议库
+│   │   └── src/niriflow_protocol/
+│   │       ├── core.py                      # 二进制编解码与消息注册表
+│   │       ├── messages.py                  # 握手、键鼠、剪贴板、DSOP/CROP 消息定义
+│   │       ├── parser.py                    # TCP 流式报文解析器
+│   │       ├── clipboard.py                 # IClipboard 编解码、v1.6+ 分片与纯标准库 PNG↔DIB
+│   │       ├── protocol_types.py            # MsgID、ModifierKeyMask、OptionID、剪贴板枚举
+│   │       └── struct_types.py              # 定长/变长二进制字段类型注解
+│   └── niriflow_client/                     # niri Wayland 客户端实现
+│       └── src/niriflow_client/
+│           ├── app.py                       # Typer CLI 与 SIGINT/SIGTERM 生命周期管理
+│           ├── config.py                    # 配置数据类
+│           ├── client/                      # 异步 TCP/TLS 客户端、分发器与消息处理器
+│           ├── clipboard/                   # ClipboardManager 与 wl-clipboard 后端
+│           ├── device/                      # uinput 虚拟设备与 NiriDeviceContext
+│           └── keymaps/                     # 统一 KeyID/keysym 映射与 DSOP 修饰键重映射
+└── tests/                                   # 协议、剪贴板、niri 上下文、DSOP 与 uinput 测试
+```
+
+### 本地开发
+
+```bash
+# 运行全量测试
+uv run pytest
+
+# 代码格式化与静态检查
+uv run ruff format packages/ tests/
+uv run ruff check packages/ tests/
+```
+
+---
+
+## 致谢
+
+- 项目最初 Fork 自 [GOKORURI007/pynergy](https://github.com/GOKORURI007/pynergy)，感谢原作者打下的 Python 协议库与 `uinput` 基础。
+- [Deskflow](https://github.com/deskflow/deskflow) 与 [Synergy](https://github.com/symless/synergy-core) — 网络 KVM 协议规范。
+- [niri](https://github.com/YaLTeR/niri) — 滚动平铺 Wayland 合成器。

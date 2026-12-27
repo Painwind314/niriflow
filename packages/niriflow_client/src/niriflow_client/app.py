@@ -1,0 +1,215 @@
+import asyncio
+import contextlib
+import json
+import platform
+import signal
+import sys
+from dataclasses import fields, replace
+from pathlib import Path
+from typing import Annotated
+
+import typer
+from click.core import ParameterSource
+from loguru import logger
+from niriflow_protocol import NiriflowParser
+from platformdirs import user_config_path, user_log_path
+
+from . import __version__
+from .client.client import NiriflowClient
+from .client.dispatcher import MessageDispatcher
+from .client.handlers import NiriflowHandler
+from .config import Available_Backends, Available_Clipboard_Backends, Config, LogLevel
+from .i18n import _
+from .utils import init_backend, init_clipboard, init_logger
+
+app = typer.Typer(help=_('Niriflow - Deskflow/Synergy client for niri'), add_completion=True)
+
+
+def version_callback(value: bool):
+    if value:
+        typer.echo(f'Niriflow Version: {__version__}')
+        raise typer.Exit()
+
+
+@app.command()
+def main(
+    ctx: typer.Context,
+    config: Annotated[
+        Path, typer.Option(help=_('Path to the configuration file'))
+    ] = user_config_path(appname='niriflow', ensure_exists=False) / 'client-config.json',
+    server: Annotated[
+        str | None, typer.Option(help=_('Deskflow/Others server IP address'))
+    ] = 'localhost',
+    port: Annotated[int | None, typer.Option(help=_('Port number'))] = 24800,
+    client_name: Annotated[str | None, typer.Option(help=_('Client name'))] = platform.node(),
+    mouse_backend: Annotated[
+        Available_Backends | None, typer.Option(help=_('Mouse backend'))
+    ] = None,
+    keyboard_backend: Annotated[
+        Available_Backends | None, typer.Option(help=_('Keyboard backend'))
+    ] = None,
+    clipboard: Annotated[
+        bool | None, typer.Option(help=_('Whether to enable clipboard sharing'))
+    ] = True,
+    clipboard_backend: Annotated[
+        Available_Clipboard_Backends | None, typer.Option(help=_('Clipboard backend'))
+    ] = None,
+    clipboard_primary: Annotated[
+        bool | None,
+        typer.Option(help=_('Whether to also sync primary selection (middle-click) clipboard')),
+    ] = False,
+    clipboard_max_size: Annotated[
+        int | None, typer.Option(help=_('Maximum clipboard payload size in bytes'))
+    ] = 16 * 1024 * 1024,
+    tls: Annotated[bool | None, typer.Option(help=_('Whether to use tls'))] = False,
+    mtls: Annotated[bool | None, typer.Option(help=_('Whether to use mtls'))] = False,
+    tls_trust: Annotated[bool | None, typer.Option(help=_('Whether to trust the server'))] = False,
+    screen_width: Annotated[int | None, typer.Option(help=_('Screen width'))] = None,
+    screen_height: Annotated[int | None, typer.Option(help=_('Screen height'))] = None,
+    abs_mouse_move: Annotated[
+        bool | None, typer.Option(help=_('Whether to use absolute displacement'))
+    ] = False,
+    mouse_move_threshold: Annotated[
+        int | None, typer.Option(help=_('Unit: ms, balances smoothness and performance'))
+    ] = 8,
+    mouse_pos_sync_freq: Annotated[
+        int | None,
+        typer.Option(help=_('Sync frequency, sync with system real position every n moves')),
+    ] = 2,
+    keep_alive_timeout: Annotated[
+        float | None,
+        typer.Option(help=_('Keep-alive read timeout in seconds (<= 0 to disable)')),
+    ] = 9.0,
+    auto_reconnect: Annotated[
+        bool | None,
+        typer.Option(help=_('Automatically reconnect when the server disconnects')),
+    ] = True,
+    reconnect_interval: Annotated[
+        float | None,
+        typer.Option(help=_('Initial reconnect backoff interval in seconds')),
+    ] = 2.0,
+    reconnect_max_interval: Annotated[
+        float | None,
+        typer.Option(help=_('Maximum reconnect backoff interval in seconds')),
+    ] = 30.0,
+    logger_name: Annotated[str | None, typer.Option(help=_('Logger name'))] = 'Niriflow',
+    log_dir: Annotated[str | None, typer.Option(help=_('Log directory location'))] = user_log_path(
+        appname='niriflow', appauthor=False
+    ),
+    log_file: Annotated[str | None, typer.Option(help=_('Log file name'))] = 'niriflow.log',
+    log_level_file: Annotated[LogLevel | None, typer.Option(help=_('File log level'))] = 'WARNING',
+    log_level_stdout: Annotated[
+        LogLevel | None, typer.Option(help=_('Console log level'))
+    ] = 'INFO',
+    version: Annotated[
+        bool | None,
+        typer.Option(
+            '--version',
+            '-v',
+            help=_('Show the version and exit.'),
+            callback=version_callback,
+            is_eager=True,  # 确保在其他参数处理之前运行
+        ),
+    ] = None,
+):
+    """
+    Launch the Niriflow client, which supports overriding JSON configurations via command-line arguments.
+    The priority is CLI > config_file > default
+    """
+
+    # 1. Load the JSON configuration file
+    if not config.exists():
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text('{}', encoding='utf-8')
+
+    try:
+        with open(config, 'r', encoding='utf-8') as f:
+            json_dict = json.load(f)
+    except json.JSONDecodeError:
+        json_dict = {}
+
+    # 2. Instantiate base configuration (filter invalid fields)
+    valid_fields = {f.name for f in fields(Config)}
+    filtered_json = {k: v for k, v in json_dict.items() if k in valid_fields}
+    cfg = Config(**filtered_json)
+
+    # 3. Collect the parameters passed in by the CLI (i.e. the non-non-none) part of locals())
+    # Exclude parameters that are not Config fields, such as config_file
+    cli_args = locals()
+    overrides = {}
+    for k in valid_fields:
+        if k in cli_args:
+            source = ctx.get_parameter_source(k)
+            if source != ParameterSource.DEFAULT:
+                overrides[k] = cli_args[k]
+
+    # Override config
+    cfg = replace(cfg, **overrides)
+
+    # 4. Run app
+    try:
+        asyncio.run(run_app(cfg))
+    except KeyboardInterrupt:
+        typer.echo('\nService stopped')
+
+
+async def run_app(cfg: Config):
+    init_logger(cfg)
+    logger.info(f'Logger initialized: {cfg.log_dir}/{cfg.log_file}')
+
+    device_ctx, mouse, keyboard = init_backend(cfg)
+    assert device_ctx and mouse and keyboard
+    if not cfg.screen_width or not cfg.screen_height:
+        device_ctx.update_screen_info()
+        logger.info(
+            f'Auto-detected screen size: {device_ctx.screen_size[0]}x{device_ctx.screen_size[1]}'
+        )
+
+    clipboard_manager = init_clipboard(cfg)
+    handler = NiriflowHandler(cfg, device_ctx, mouse, keyboard, clipboard_manager=clipboard_manager)
+    dispatcher = MessageDispatcher(handler)
+    parser = NiriflowParser()
+    client = NiriflowClient(
+        cfg=cfg,
+        parser=parser,
+        dispatcher=dispatcher,
+    )
+
+    # 1. Start Worker
+    # It will run all the time, waiting for messages in the queue
+    worker_task = asyncio.create_task(dispatcher.worker(0))
+
+    # 2. Start Client listening
+    client.listen_task = asyncio.create_task(client.run())
+
+    # 3. Install SIGINT/SIGTERM handlers for graceful systemd shutdown
+    loop = asyncio.get_running_loop()
+    installed_signals: list[int] = []
+
+    def _request_shutdown(sig_name: str) -> None:
+        logger.info(f'Received {sig_name}, shutting down gracefully...')
+        asyncio.create_task(client.stop())
+
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        with contextlib.suppress(NotImplementedError):
+            loop.add_signal_handler(sig, _request_shutdown, sig.name)
+            installed_signals.append(sig)
+
+    try:
+        await client.listen_task
+    except asyncio.CancelledError:
+        pass
+    except KeyboardInterrupt:
+        logger.info('Received interrupt signal, exiting...')
+    except Exception as e:
+        logger.error(f'Client error: {e}')
+        sys.exit(1)
+    finally:
+        for sig in installed_signals:
+            with contextlib.suppress(NotImplementedError):
+                loop.remove_signal_handler(sig)
+        # 4. Stop all tasks and destroy virtual devices
+        await client.shutdown()
+        worker_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await worker_task

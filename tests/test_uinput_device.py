@@ -7,7 +7,7 @@
 from unittest.mock import MagicMock, patch
 
 from evdev import ecodes
-from pynergy_client.device import UInputKeyboardDevice, UInputMouseDevice
+from niriflow_client.device import UInputKeyboardDevice, UInputMouseDevice
 
 
 class TestUIputDeviceCreation:
@@ -19,7 +19,7 @@ class TestUIputDeviceCreation:
             mouse = UInputMouseDevice()
             mock_ui.assert_called_once()
             call_kwargs = mock_ui.call_args[1]
-            assert call_kwargs['name'] == 'Pynergy UInput vMouse'
+            assert call_kwargs['name'] == 'Niriflow UInput vMouse'
             assert call_kwargs['vendor'] == 0x1234
             assert call_kwargs['product'] == 0x5678
             assert call_kwargs['version'] == 1
@@ -28,7 +28,7 @@ class TestUIputDeviceCreation:
             keyboard = UInputKeyboardDevice()
             mock_ui.assert_called_once()
             call_kwargs = mock_ui.call_args[1]
-            assert call_kwargs['name'] == 'Pynergy UInput vKeyboard'
+            assert call_kwargs['name'] == 'Niriflow UInput vKeyboard'
             assert call_kwargs['vendor'] == 0x1234
             assert call_kwargs['product'] == 0x5678
             assert call_kwargs['version'] == 1

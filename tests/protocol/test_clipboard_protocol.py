@@ -1,7 +1,7 @@
 import struct
 
 import pytest
-from pynergy_protocol import (
+from niriflow_protocol import (
     CClipboardMsg,
     ClipboardChunkAssembler,
     ClipboardChunkMark,
@@ -9,7 +9,7 @@ from pynergy_protocol import (
     ClipboardFormat,
     ClipboardID,
     DClipboardMsg,
-    PynergyParser,
+    NiriflowParser,
     bmp_to_dib,
     chunk_clipboard_data,
     dib_to_bmp,
@@ -24,7 +24,7 @@ from pynergy_protocol import (
 class TestClipboardMessages:
     def test_cclp_pack_unpack_roundtrip(self):
         msg = CClipboardMsg(identifier=int(ClipboardID.CLIPBOARD), sequence=42)
-        parser = PynergyParser()
+        parser = NiriflowParser()
         parser.feed(msg.pack_for_socket())
         parsed = parser.next_msg()
         assert parsed == msg
@@ -38,7 +38,7 @@ class TestClipboardMessages:
             flag=int(ClipboardChunkMark.DATA_CHUNK),
             data=binary_payload,
         )
-        parser = PynergyParser()
+        parser = NiriflowParser()
         parser.feed(msg.pack_for_socket())
         parsed = parser.next_msg()
         assert isinstance(parsed, DClipboardMsg)
@@ -53,7 +53,7 @@ class TestClipboardMessages:
             flag=int(ClipboardChunkMark.DATA_END),
             data=b'',
         )
-        parser = PynergyParser()
+        parser = NiriflowParser()
         parser.feed(msg.pack_for_socket())
         parsed = parser.next_msg()
         assert parsed == msg
@@ -64,7 +64,7 @@ class TestClipboardMessages:
         body = b'DCLP' + struct.pack('>BII', 0, 5, len(marshalled)) + marshalled
         packet = struct.pack('>I', len(body)) + body
 
-        parser = PynergyParser()
+        parser = NiriflowParser()
         parser.feed(packet)
         parsed = parser.next_msg()
         assert isinstance(parsed, DClipboardMsg)
@@ -150,7 +150,7 @@ class TestClipboardChunking:
         assert msgs[-1].data == b''
         assert len(msgs) > 3
 
-        parser = PynergyParser()
+        parser = NiriflowParser()
         for msg in msgs:
             parser.feed(msg.pack_for_socket())
 

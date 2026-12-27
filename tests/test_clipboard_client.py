@@ -3,12 +3,16 @@ import struct
 from collections.abc import Awaitable, Callable, Sequence
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from pynergy_client.client.dispatcher import MessageDispatcher
-from pynergy_client.client.handlers import PynergyHandler
-from pynergy_client.client.protocols import ClientState
-from pynergy_client.clipboard import BaseClipboardBackend, ClipboardManager, WaylandClipboardBackend
-from pynergy_client.config import Config
-from pynergy_protocol import (
+from niriflow_client.client.dispatcher import MessageDispatcher
+from niriflow_client.client.handlers import NiriflowHandler
+from niriflow_client.client.protocols import ClientState
+from niriflow_client.clipboard import (
+    BaseClipboardBackend,
+    ClipboardManager,
+    WaylandClipboardBackend,
+)
+from niriflow_client.config import Config
+from niriflow_protocol import (
     CClipboardMsg,
     CEnterMsg,
     CLeaveMsg,
@@ -18,7 +22,7 @@ from pynergy_protocol import (
     ClipboardFormat,
     ClipboardID,
     DClipboardMsg,
-    PynergyParser,
+    NiriflowParser,
     chunk_clipboard_data,
     marshall_clipboard,
     unmarshall_clipboard,
@@ -101,7 +105,7 @@ class FakeClient:
         self.sent_raw.extend(payloads)
 
     def parse_sent_messages(self):
-        parser = PynergyParser()
+        parser = NiriflowParser()
         for raw in self.sent_raw:
             parser.feed(raw)
         msgs = []
@@ -110,12 +114,12 @@ class FakeClient:
         return msgs
 
 
-def _make_handler(manager: ClipboardManager) -> PynergyHandler:
+def _make_handler(manager: ClipboardManager) -> NiriflowHandler:
     cfg = Config()
     ctx = MagicMock()
     mouse = MagicMock()
     keyboard = MagicMock()
-    return PynergyHandler(cfg, ctx, mouse, keyboard, clipboard_manager=manager)
+    return NiriflowHandler(cfg, ctx, mouse, keyboard, clipboard_manager=manager)
 
 
 class TestClipboardManager:
@@ -143,7 +147,7 @@ class TestClipboardManager:
                 m.pack_for_socket() for m in chunk_clipboard_data(0, 0, payload, chunk_size=12)
             ]
 
-            parser = PynergyParser()
+            parser = NiriflowParser()
             for pkt in packets:
                 parser.feed(pkt)
             while (msg := parser.next_msg()) is not None:

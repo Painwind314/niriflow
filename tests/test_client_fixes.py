@@ -1,27 +1,27 @@
 import asyncio
 from unittest.mock import AsyncMock, MagicMock
 
-from pynergy_client.client.client import PynergyClient
-from pynergy_client.client.dispatcher import MessageDispatcher
-from pynergy_client.client.handlers import PynergyHandler
-from pynergy_client.client.protocols import ClientState
-from pynergy_client.config import Config
-from pynergy_client.niri_compat import patch_handler
-from pynergy_protocol import (
+from niriflow_client.client.client import NiriflowClient
+from niriflow_client.client.dispatcher import MessageDispatcher
+from niriflow_client.client.handlers import NiriflowHandler
+from niriflow_client.client.protocols import ClientState
+from niriflow_client.config import Config
+from niriflow_client.niri_compat import patch_handler
+from niriflow_protocol import (
     CEnterMsg,
     CLeaveMsg,
     DMouseMoveMsg,
     DMouseWheelMsg,
-    PynergyParser,
+    NiriflowParser,
 )
 
 
-def _make_handler(cfg: Config | None = None) -> tuple[PynergyHandler, MagicMock, MagicMock]:
+def _make_handler(cfg: Config | None = None) -> tuple[NiriflowHandler, MagicMock, MagicMock]:
     cfg = cfg or Config(abs_mouse_move=True, mouse_move_threshold=50)
     ctx = MagicMock()
     mouse = MagicMock()
     keyboard = MagicMock()
-    return PynergyHandler(cfg, ctx, mouse, keyboard), mouse, keyboard
+    return NiriflowHandler(cfg, ctx, mouse, keyboard), mouse, keyboard
 
 
 class TestWheelAndMouseFixes:
@@ -110,7 +110,7 @@ class TestKeepAliveAndReconnect:
             cfg = Config(keep_alive_timeout=0.05, auto_reconnect=False)
             handler, mouse, keyboard = _make_handler(cfg)
             dispatcher = MessageDispatcher(handler)
-            client = PynergyClient(cfg, parser=PynergyParser(), dispatcher=dispatcher)
+            client = NiriflowClient(cfg, parser=NiriflowParser(), dispatcher=dispatcher)
 
             stalled_reader = MagicMock()
 
@@ -157,7 +157,7 @@ class TestKeepAliveAndReconnect:
             )
             handler, _, _ = _make_handler(cfg)
             dispatcher = MessageDispatcher(handler)
-            client = PynergyClient(cfg, parser=PynergyParser(), dispatcher=dispatcher)
+            client = NiriflowClient(cfg, parser=NiriflowParser(), dispatcher=dispatcher)
 
             attempts = 0
 

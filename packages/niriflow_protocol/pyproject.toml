@@ -1,0 +1,15 @@
+[project]
+name = "niriflow-protocol"
+version = "0.1.5"
+description = "Core Deskflow/Synergy protocol definitions for Python (Niriflow)"
+requires-python = ">=3.13"
+dependencies = [
+    "loguru>=0.7.3",
+]
+
+[build-system]
+requires = ["hatchling>=1.18"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/niriflow_protocol"]

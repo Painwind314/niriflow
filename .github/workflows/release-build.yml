@@ -31,20 +31,20 @@ jobs:
       - name: Build with PyInstaller
         # 建议在 spec 文件里保持输出文件名统一，然后在这里重命名
         run: |
-          uv run pyinstaller pynergy-client.spec
+          uv run pyinstaller niriflow.spec
 
       - name: Rename artifacts for clarity
         # 将 dist 里的通用文件名改为带平台标识的文件名，方便用户下载
         shell: bash
         run: |
-          mv dist/pynergy-client dist/pynergy-client-${{matrix.suffix}}
+          mv dist/niriflow dist/niriflow-${{matrix.suffix}}
 
       - name: Release and Upload Assets
         uses: softprops/action-gh-release@v2
         with:
           # files 支持通配符，会自动寻找并上传
           files: |
-            dist/pynergy-client-${{matrix.suffix}}
+            dist/niriflow-${{matrix.suffix}}
           # 如果 Tag 不存在，它会自动创建 Release。如果已存在，它会把文件追加进去
           tag_name: ${{github.ref_name}}
           generate_release_notes: true

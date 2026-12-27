@@ -1,7 +1,7 @@
 [project]
-name = "pynergy"
+name = "niriflow"
 version = "1.0.2"
-description = "Pynergy monorepo workspace"
+description = "Niriflow monorepo workspace - Deskflow/Synergy client for niri (Wayland)"
 requires-python = ">=3.13"
 dependencies = []
 

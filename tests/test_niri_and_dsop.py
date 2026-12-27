@@ -5,14 +5,14 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from evdev import ecodes as e
-from pynergy_client.client.client import PynergyClient
-from pynergy_client.client.dispatcher import MessageDispatcher
-from pynergy_client.client.handlers import PynergyHandler
-from pynergy_client.client.protocols import ClientState
-from pynergy_client.clipboard import BaseClipboardBackend, ClipboardManager
-from pynergy_client.config import Config
-from pynergy_client.device.context.device_ctx_niri import NiriDeviceContext
-from pynergy_protocol import (
+from niriflow_client.client.client import NiriflowClient
+from niriflow_client.client.dispatcher import MessageDispatcher
+from niriflow_client.client.handlers import NiriflowHandler
+from niriflow_client.client.protocols import ClientState
+from niriflow_client.clipboard import BaseClipboardBackend, ClipboardManager
+from niriflow_client.config import Config
+from niriflow_client.device.context.device_ctx_niri import NiriDeviceContext
+from niriflow_protocol import (
     CInfoAckMsg,
     CResetOptionsMsg,
     DInfoMsg,
@@ -21,8 +21,8 @@ from pynergy_protocol import (
     DMouseMoveMsg,
     DSetOptionsMsg,
     KeyModifierID,
+    NiriflowParser,
     OptionID,
-    PynergyParser,
 )
 
 
@@ -53,7 +53,7 @@ def _make_handler(cfg: Config | None = None, clipboard: ClipboardManager | None 
             keyboard.pressed_keys.discard(code)
 
     keyboard.send_key.side_effect = _send_key
-    handler = PynergyHandler(cfg, ctx, mouse, keyboard, clipboard_manager=clipboard)
+    handler = NiriflowHandler(cfg, ctx, mouse, keyboard, clipboard_manager=clipboard)
     return handler, mouse, keyboard
 
 
@@ -115,7 +115,7 @@ class TestNiriDeviceContext:
                 screen_size=(4480, 1440), screen_origin=(-1920, 0)
             )
             assert len(sent) == 1
-            parser = PynergyParser()
+            parser = NiriflowParser()
             parser.feed(sent[0])
             msg = parser.next_msg()
             assert isinstance(msg, DInfoMsg)
@@ -143,7 +143,7 @@ class TestDSOPProtocolAndHandler:
                 (int(OptionID.CLIPBOARD_SHARING), 1),
             ]
         )
-        parser = PynergyParser()
+        parser = NiriflowParser()
         parser.feed(msg.pack_for_socket())
         parsed = parser.next_msg()
         assert parsed == msg
@@ -165,7 +165,7 @@ class TestDSOPProtocolAndHandler:
             clip_mgr = ClipboardManager(_DummyClipboardBackend(), max_size=cfg.clipboard_max_size)
             handler, _, keyboard = _make_handler(cfg, clipboard=clip_mgr)
             dispatcher = MessageDispatcher(handler)
-            client = PynergyClient(cfg, parser=PynergyParser(), dispatcher=dispatcher)
+            client = NiriflowClient(cfg, parser=NiriflowParser(), dispatcher=dispatcher)
             client.state = ClientState.ACTIVE
 
             # Remap Super -> Control, Alt -> Null (disabled), heartbeat=5000ms, clipboard off, size=512 KiB

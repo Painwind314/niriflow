@@ -4,9 +4,9 @@ requires-python = ">=3.13"
 
 [manifest]
 members = [
-    "pynergy",
-    "pynergy-client",
-    "pynergy-protocol",
+    "niriflow",
+    "niriflow-client",
+    "niriflow-protocol",
 ]
 
 [[package]]
@@ -310,6 +310,77 @@ wheels = [
 ]
 
 [[package]]
+name = "niriflow"
+version = "1.0.2"
+source = { virtual = "." }
+
+[package.dev-dependencies]
+dev = [
+    { name = "babel" },
+    { name = "gitpython" },
+    { name = "pyinstaller" },
+    { name = "pytest" },
+    { name = "pytest-cov" },
+    { name = "pytest-dependency" },
+    { name = "pytest-sugar" },
+    { name = "questionary" },
+    { name = "ruff" },
+    { name = "semver" },
+]
+
+[package.metadata]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "babel", specifier = ">=2.18.0" },
+    { name = "gitpython", specifier = ">=3.1.46" },
+    { name = "pyinstaller", specifier = ">=6.19.0" },
+    { name = "pytest", specifier = ">=9.0.2" },
+    { name = "pytest-cov", specifier = ">=7.0.0" },
+    { name = "pytest-dependency", specifier = ">=0.6.0" },
+    { name = "pytest-sugar", specifier = ">=1.1.1" },
+    { name = "questionary", specifier = ">=2.1.1" },
+    { name = "ruff", specifier = ">=0.14.14" },
+    { name = "semver", specifier = ">=3.0.4" },
+]
+
+[[package]]
+name = "niriflow-client"
+version = "0.1.5"
+source = { editable = "packages/niriflow_client" }
+dependencies = [
+    { name = "cryptography" },
+    { name = "evdev", marker = "sys_platform == 'linux'" },
+    { name = "loguru" },
+    { name = "niriflow-protocol" },
+    { name = "platformdirs" },
+    { name = "questionary" },
+    { name = "typer" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "cryptography", specifier = ">=46.0.2" },
+    { name = "evdev", marker = "sys_platform == 'linux'", specifier = ">=1.9.2" },
+    { name = "loguru", specifier = ">=0.7.3" },
+    { name = "niriflow-protocol", editable = "packages/niriflow_protocol" },
+    { name = "platformdirs", specifier = ">=4.5.0" },
+    { name = "questionary", specifier = ">=2.1.1" },
+    { name = "typer", specifier = ">=0.19.2" },
+]
+
+[[package]]
+name = "niriflow-protocol"
+version = "0.1.5"
+source = { editable = "packages/niriflow_protocol" }
+dependencies = [
+    { name = "loguru" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "loguru", specifier = ">=0.7.3" }]
+
+[[package]]
 name = "packaging"
 version = "26.0"
 source = { registry = "https://pypi.org/simple" }
@@ -415,77 +486,6 @@ sdist = { url = "https://files.pythonhosted.org/packages/31/8f/8052ff65067697ee8
 wheels = [
     { url = "https://files.pythonhosted.org/packages/d5/b1/9da6ec3e88696018ee7bb9dc4a7310c2cfaebf32923a19598cd342767c10/pyinstaller_hooks_contrib-2026.0-py3-none-any.whl", hash = "sha256:0590db8edeba3e6c30c8474937021f5cd39c0602b4d10f74a064c73911efaca5", size = 452318, upload-time = "2026-01-20T00:15:21.88Z" },
 ]
-
-[[package]]
-name = "pynergy"
-version = "1.0.2"
-source = { virtual = "." }
-
-[package.dev-dependencies]
-dev = [
-    { name = "babel" },
-    { name = "gitpython" },
-    { name = "pyinstaller" },
-    { name = "pytest" },
-    { name = "pytest-cov" },
-    { name = "pytest-dependency" },
-    { name = "pytest-sugar" },
-    { name = "questionary" },
-    { name = "ruff" },
-    { name = "semver" },
-]
-
-[package.metadata]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "babel", specifier = ">=2.18.0" },
-    { name = "gitpython", specifier = ">=3.1.46" },
-    { name = "pyinstaller", specifier = ">=6.19.0" },
-    { name = "pytest", specifier = ">=9.0.2" },
-    { name = "pytest-cov", specifier = ">=7.0.0" },
-    { name = "pytest-dependency", specifier = ">=0.6.0" },
-    { name = "pytest-sugar", specifier = ">=1.1.1" },
-    { name = "questionary", specifier = ">=2.1.1" },
-    { name = "ruff", specifier = ">=0.14.14" },
-    { name = "semver", specifier = ">=3.0.4" },
-]
-
-[[package]]
-name = "pynergy-client"
-version = "0.1.5"
-source = { editable = "packages/pynergy_client" }
-dependencies = [
-    { name = "cryptography" },
-    { name = "evdev", marker = "sys_platform == 'linux'" },
-    { name = "loguru" },
-    { name = "platformdirs" },
-    { name = "pynergy-protocol" },
-    { name = "questionary" },
-    { name = "typer" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "cryptography", specifier = ">=46.0.2" },
-    { name = "evdev", marker = "sys_platform == 'linux'", specifier = ">=1.9.2" },
-    { name = "loguru", specifier = ">=0.7.3" },
-    { name = "platformdirs", specifier = ">=4.5.0" },
-    { name = "pynergy-protocol", editable = "packages/pynergy_protocol" },
-    { name = "questionary", specifier = ">=2.1.1" },
-    { name = "typer", specifier = ">=0.19.2" },
-]
-
-[[package]]
-name = "pynergy-protocol"
-version = "0.1.5"
-source = { editable = "packages/pynergy_protocol" }
-dependencies = [
-    { name = "loguru" },
-]
-
-[package.metadata]
-requires-dist = [{ name = "loguru", specifier = ">=0.7.3" }]
 
 [[package]]
 name = "pytest"
