@@ -6,7 +6,7 @@
 ![Python Version](https://img.shields.io/badge/python-3.13%2B-blue)
 ![Compositor](https://img.shields.io/badge/wayland-niri-blueviolet)
 
-[English](../README.md) | **简体中文**
+[Home](../README.md) | [English](./README-en.md) | **简体中文**
 
 **专为 [`niri`](https://github.com/YaLTeR/niri)（Wayland）打造的极简、纯 CLI Deskflow / Synergy（v1.8）协议被控端客户端。**
 
